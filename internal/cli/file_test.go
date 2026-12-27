@@ -219,3 +219,47 @@ func TestHandleFile_SortTestdataScores(t *testing.T) {
 		{"12", "a"},
 	}, got.Lines)
 }
+
+func TestIgnoreColumns(t *testing.T) {
+	t.Parallel()
+	opts := FileOpts{
+		Delimiter:  ',',
+		IgnoreCols: []string{" SCORE ", "missing"},
+		SortKeys:   []SortKey{{Name: "date", Desc: true}},
+	}
+	file, err := HandleFile(opts, strings.NewReader(scoresCSV))
+	require.NoError(t, err)
+	require.Equal(t, []string{"name", "date"}, file.Headers)
+	require.Equal(t, file.Headers, file.Opts.KeepCols)
+	require.Equal(t, []Line{{"c", "2027"}, {"b", "2026"}, {"a", "2025"}}, file.Lines)
+
+	opts.SortKeys = []SortKey{{Name: "score"}}
+	_, err = HandleFile(opts, strings.NewReader(scoresCSV))
+	require.ErrorContains(t, err, "unknown sort column")
+}
+
+func TestIgnoreColumnsSelection(t *testing.T) {
+	t.Parallel()
+	opts := FileOpts{Delimiter: ',', IgnoreCols: []string{"name", "date"}}
+	file, err := HandleFile(opts, strings.NewReader(scoresCSV))
+	require.NoError(t, err)
+	require.Equal(t, []string{"score"}, file.Headers)
+	require.Equal(t, []Line{{"12"}, {"45"}, {"32"}}, file.Lines)
+
+	opts.IgnoreCols = []string{"name", "score", "date"}
+	_, err = HandleFile(opts, strings.NewReader(scoresCSV))
+	require.ErrorContains(t, err, "no columns")
+
+	opts.KeepCols = []string{"name"}
+	_, err = HandleFile(opts, strings.NewReader(scoresCSV))
+	require.ErrorContains(t, err, "-keep")
+}
+
+func TestIgnoreRepeatedHeaders(t *testing.T) {
+	t.Parallel()
+	opts := FileOpts{Delimiter: ',', IgnoreCols: []string{"skip"}}
+	file, err := HandleFile(opts, strings.NewReader("a,skip,a,skip\n1,2,3,4\n"))
+	require.NoError(t, err)
+	require.Equal(t, []string{"a", "a"}, file.Headers)
+	require.Equal(t, []Line{{"1", "3"}}, file.Lines)
+}

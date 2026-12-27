@@ -7,6 +7,8 @@ Flags:
   -d, -delimiter string     Field delimiter (default: ",")
   -keep string              Comma-separated list of column names to keep
                             (order is preserved in output)
+  -ignore string            Comma-separated column names to omit in input order
+                            Cannot be combined with -keep
   -sort.asc string          Comma-separated columns to sort by (ascending)
   -sort.dsc string          Comma-separated columns to sort by (descending)
   -headers                  Include header row in output (default: false)
@@ -38,7 +40,7 @@ Examples:
   csvq -headers -keep id,name,amount transactions.csv
 
 Notes:
-  • Column names in -keep are case-sensitive
+  • Column names in -keep and -ignore are matched case-insensitively
   • Missing columns in -keep are silently ignored
   • Sort columns must be present in the output (kept columns, or all columns)
   • Mixed -sort.asc / -sort.dsc flags apply in the order given on the command line
