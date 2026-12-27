@@ -29,6 +29,15 @@ Extract first_name and last_name columns (in that order). Sort results.
 csvq -keep first_name,last_name -sort.asc last_name,first_name ~/Downloads/report.csv
 ```
 
+Omit columns by name and keep the others in their original order.
+Matching ignores case and surrounding spaces. Unknown names are skipped.
+Use `-ignore` on its own or with sorting. Combining it with `-keep` or
+excluding every column returns an error.
+
+```
+csvq -headers -ignore email,phone users.csv
+```
+
 Change delimiter used in `report.csv`.
 ```
 csvq -d';' user_id,dob,email ~/Downloads/report.csv

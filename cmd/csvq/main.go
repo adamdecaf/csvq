@@ -34,7 +34,8 @@ var (
 	flagDelimiter   = flag.String("d", ",", "Delimiter used to separate records")
 	flagShowHeaders = flag.Bool("headers", false, "Print headers as first output line")
 
-	flagKeepCols = flag.String("keep", "", "Column headers to keep in output. Order of kept headers is maintained in output.")
+	flagIgnoreCols = flag.String("ignore", "", "Comma-separated column headers to omit from output.")
+	flagKeepCols   = flag.String("keep", "", "Column headers to keep in output. Order of kept headers is maintained in output.")
 
 	_ = flag.String("sort.asc", "", "Comma-separated column headers to sort output by (ascending)")
 	_ = flag.String("sort.dsc", "", "Comma-separated column headers to sort output by (descending)")
@@ -74,6 +75,7 @@ func main() {
 	opts := cli.FileOpts{
 		Delimiter:   toRune(*flagDelimiter),
 		ShowHeaders: *flagShowHeaders,
+		IgnoreCols:  splitStringList(*flagIgnoreCols),
 		KeepCols:    splitStringList(*flagKeepCols),
 		SortKeys:    parseSortKeys(os.Args[1:]),
 	}

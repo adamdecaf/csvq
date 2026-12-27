@@ -37,8 +37,9 @@ type FileOpts struct {
 	Delimiter   rune
 	ShowHeaders bool
 
-	KeepCols []string
-	SortKeys []SortKey
+	KeepCols   []string
+	IgnoreCols []string
+	SortKeys   []SortKey
 }
 
 type File struct {
@@ -67,28 +68,36 @@ func HandleFile(opts FileOpts, r io.Reader) (*File, error) {
 		return nil, err
 	}
 
+	if len(opts.IgnoreCols) > 0 && len(opts.KeepCols) > 0 {
+		return nil, errors.New("-keep and -ignore cannot be used together")
+	}
+
+	var output File
 	if len(opts.KeepCols) == 0 {
-		opts.KeepCols = headers
-	}
-
-	output := File{
-		Opts: opts,
-	}
-	toKeep := opts.KeepCols
-
-	for headIdx := range headers {
-		if len(toKeep) == 0 {
-			headerIndexes[headIdx] = headIdx // keep all cols, so maintain order
-			output.Headers = append(output.Headers, headers[headIdx])
+		// Build a compact projection in input order, even for repeated headers.
+		for i, header := range headers {
+			if indexCol(opts.IgnoreCols, strings.TrimSpace(header)) >= 0 {
+				continue
+			}
+			headerIndexes[i] = len(output.Headers)
+			output.Headers = append(output.Headers, header)
 		}
-
-		for keepIdx := range toKeep {
-			if strings.EqualFold(strings.TrimSpace(headers[headIdx]), strings.TrimSpace(toKeep[keepIdx])) {
-				headerIndexes[headIdx] = keepIdx
-				output.Headers = append(output.Headers, toKeep[keepIdx])
+		if len(output.Headers) == 0 {
+			return nil, errors.New("-ignore leaves no columns to output")
+		}
+		opts.KeepCols = output.Headers
+	} else {
+		for headIdx := range headers {
+			for keepIdx, name := range opts.KeepCols {
+				if strings.EqualFold(strings.TrimSpace(headers[headIdx]), strings.TrimSpace(name)) {
+					headerIndexes[headIdx] = keepIdx
+					output.Headers = append(output.Headers, name)
+				}
 			}
 		}
 	}
+	output.Opts = opts
+	toKeep := opts.KeepCols
 
 	lineNumber := 1
 	for {
