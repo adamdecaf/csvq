@@ -37,8 +37,10 @@ type FileOpts struct {
 	Delimiter   rune
 	ShowHeaders bool
 
-	KeepCols []string
-	SortKeys []SortKey
+	KeepCols    []string
+	KeepIndices []string
+	DropIndices []string
+	SortKeys    []SortKey
 }
 
 type File struct {
@@ -57,8 +59,6 @@ func HandleFile(opts FileOpts, r io.Reader) (*File, error) {
 	rdr := csv.NewReader(r)
 	rdr.Comma = opts.Delimiter
 
-	// Until we handle flagIndices or flagNotIndices we assume the first record contains headers
-	headerIndexes := make(map[int]int) // index within input file -> index in output
 	headers, err := rdr.Read()
 	if err != nil {
 		if err == io.EOF {
@@ -67,28 +67,35 @@ func HandleFile(opts FileOpts, r io.Reader) (*File, error) {
 		return nil, err
 	}
 
-	if len(opts.KeepCols) == 0 {
-		opts.KeepCols = headers
-	}
-
-	output := File{
-		Opts: opts,
-	}
-	toKeep := opts.KeepCols
-
-	for headIdx := range headers {
-		if len(toKeep) == 0 {
-			headerIndexes[headIdx] = headIdx // keep all cols, so maintain order
-			output.Headers = append(output.Headers, headers[headIdx])
+	var headerIndexes map[int]int
+	var output File
+	if len(opts.KeepIndices) > 0 || len(opts.DropIndices) > 0 {
+		indices, err := selectIndices(opts, len(headers))
+		if err != nil {
+			return nil, err
 		}
-
-		for keepIdx := range toKeep {
-			if strings.EqualFold(strings.TrimSpace(headers[headIdx]), strings.TrimSpace(toKeep[keepIdx])) {
-				headerIndexes[headIdx] = keepIdx
-				output.Headers = append(output.Headers, toKeep[keepIdx])
+		headerIndexes = make(map[int]int, len(indices))
+		for dst, src := range indices {
+			headerIndexes[src] = dst
+			output.Headers = append(output.Headers, headers[src])
+		}
+		opts.KeepCols = output.Headers
+	} else {
+		if len(opts.KeepCols) == 0 {
+			opts.KeepCols = headers
+		}
+		headerIndexes = make(map[int]int)
+		for src, header := range headers {
+			for dst, name := range opts.KeepCols {
+				if strings.EqualFold(strings.TrimSpace(header), strings.TrimSpace(name)) {
+					headerIndexes[src] = dst
+					output.Headers = append(output.Headers, name)
+				}
 			}
 		}
 	}
+	output.Opts = opts
+	toKeep := opts.KeepCols
 
 	lineNumber := 1
 	for {
@@ -133,6 +140,44 @@ func HandleFile(opts FileOpts, r io.Reader) (*File, error) {
 		})
 	}
 	return &output, nil
+}
+
+// selectIndices converts one-based CLI positions to input offsets in output order.
+func selectIndices(opts FileOpts, width int) ([]int, error) {
+	if len(opts.KeepCols) > 0 || (len(opts.KeepIndices) > 0 && len(opts.DropIndices) > 0) {
+		return nil, errors.New("use only one of -keep, -i and -I")
+	}
+	values := opts.KeepIndices
+	drop := len(opts.DropIndices) > 0
+	if drop {
+		values = opts.DropIndices
+	}
+	seen := make(map[int]bool)
+	var indices []int
+	for _, value := range values {
+		n, err := strconv.Atoi(value)
+		if err != nil || n < 1 || n > width {
+			return nil, fmt.Errorf("invalid column index %q (expected 1 to %d)", value, width)
+		}
+		if seen[n-1] {
+			return nil, fmt.Errorf("duplicate column index %d", n)
+		}
+		seen[n-1] = true
+		if !drop {
+			indices = append(indices, n-1)
+		}
+	}
+	if drop {
+		for i := 0; i < width; i++ {
+			if !seen[i] {
+				indices = append(indices, i)
+			}
+		}
+		if len(indices) == 0 {
+			return nil, errors.New("cannot drop all columns")
+		}
+	}
+	return indices, nil
 }
 
 type resolvedSortKey struct {

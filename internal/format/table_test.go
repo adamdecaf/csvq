@@ -56,3 +56,13 @@ c     32     2027
 `)
 	require.Equal(t, expected, strings.TrimSpace(buf.String()))
 }
+
+func TestTableByPosition(t *testing.T) {
+	file, err := cli.HandleFile(cli.FileOpts{
+		Delimiter: ',', ShowHeaders: true, KeepIndices: []string{"2", "1"},
+	}, strings.NewReader("x,x,y\na,b,c\n"))
+	require.NoError(t, err)
+	var buf bytes.Buffer
+	require.NoError(t, writeTable(&buf, file))
+	require.Equal(t, "x  x\nb  a\n", buf.String())
+}

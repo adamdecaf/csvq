@@ -36,6 +36,9 @@ var (
 
 	flagKeepCols = flag.String("keep", "", "Column headers to keep in output. Order of kept headers is maintained in output.")
 
+	flagIndices    = flag.String("i", "", "One-based column indices to keep, in output order")
+	flagNotIndices = flag.String("I", "", "One-based column indices to drop")
+
 	_ = flag.String("sort.asc", "", "Comma-separated column headers to sort output by (ascending)")
 	_ = flag.String("sort.dsc", "", "Comma-separated column headers to sort output by (descending)")
 
@@ -75,6 +78,8 @@ func main() {
 		Delimiter:   toRune(*flagDelimiter),
 		ShowHeaders: *flagShowHeaders,
 		KeepCols:    splitStringList(*flagKeepCols),
+		KeepIndices: splitStringList(*flagIndices),
+		DropIndices: splitStringList(*flagNotIndices),
 		SortKeys:    parseSortKeys(os.Args[1:]),
 	}
 

@@ -29,6 +29,17 @@ Extract first_name and last_name columns (in that order). Sort results.
 csvq -keep first_name,last_name -sort.asc last_name,first_name ~/Downloads/report.csv
 ```
 
+Select columns by position, counting from 1. Use only one of `-keep`, `-i` and
+`-I`. Each index must be unique and in range, and at least one column must remain.
+The first row is still treated as the header.
+```
+# Keep the third column followed by the first
+csvq -headers -i 3,1 scores.csv
+
+# Drop the second column and preserve the order of the others
+csvq -I 2 scores.csv
+```
+
 Change delimiter used in `report.csv`.
 ```
 csvq -d';' user_id,dob,email ~/Downloads/report.csv

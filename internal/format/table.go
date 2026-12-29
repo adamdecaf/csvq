@@ -42,8 +42,11 @@ func writeTable(ww io.Writer, file *cli.File) error {
 	}
 
 	var positions []int
-	for _, name := range file.Opts.KeepCols {
-		idx := slices.Index(file.Headers, name)
+	for idx, name := range file.Opts.KeepCols {
+		// Positional selections are already ordered and may have identical names.
+		if len(file.Opts.KeepIndices) == 0 && len(file.Opts.DropIndices) == 0 {
+			idx = slices.Index(file.Headers, name)
+		}
 		positions = append(positions, idx)
 	}
 

@@ -186,6 +186,7 @@ c,12
 	}
 
 	for _, tt := range tests {
+		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -218,4 +219,52 @@ func TestHandleFile_SortTestdataScores(t *testing.T) {
 		{"32", "c"},
 		{"12", "a"},
 	}, got.Lines)
+}
+
+func TestHandleFileIndices(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		opts    FileOpts
+		headers []string
+		lines   []Line
+	}{
+		{"keep in requested order", FileOpts{
+			KeepIndices: []string{"3", "1"},
+			SortKeys:    []SortKey{{Name: "score", Desc: true}},
+		}, []string{"score", "name"}, []Line{{"20", "b"}, {"9", "a"}}},
+		{"drop in input order", FileOpts{
+			DropIndices: []string{"3", "1"},
+		}, []string{"name", "date"}, []Line{{"A", "2023"}, {"B", "2024"}}},
+		{"distinguish duplicate names", FileOpts{
+			KeepIndices: []string{"2", "1"},
+		}, []string{"name", "name"}, []Line{{"A", "a"}, {"B", "b"}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.opts.Delimiter = ','
+			file, err := HandleFile(tt.opts, strings.NewReader("name,name,score,date\na,A,9,2023\nb,B,20,2024\n"))
+			require.NoError(t, err)
+			require.Equal(t, tt.headers, file.Headers)
+			require.Equal(t, tt.lines, file.Lines)
+		})
+	}
+}
+
+func TestHandleFileInvalidIndices(t *testing.T) {
+	for _, opts := range []FileOpts{
+		{KeepIndices: []string{"0"}},
+		{DropIndices: []string{"-1"}},
+		{KeepIndices: []string{"4"}},
+		{DropIndices: []string{"abc"}},
+		{KeepIndices: []string{"1", ""}},
+		{DropIndices: []string{"1", "01"}},
+		{DropIndices: []string{"1", "2", "3"}},
+		{KeepIndices: []string{"1"}, DropIndices: []string{"2"}},
+		{KeepCols: []string{"name"}, KeepIndices: []string{"1"}},
+		{KeepCols: []string{"name"}, DropIndices: []string{"2"}},
+		{DropIndices: []string{"2"}, SortKeys: []SortKey{{Name: "score"}}},
+	} {
+		opts.Delimiter = ','
+		_, err := HandleFile(opts, strings.NewReader(scoresCSV))
+		require.Error(t, err, "%+v", opts)
+	}
 }
