@@ -7,6 +7,8 @@ Flags:
   -d, -delimiter string     Field delimiter (default: ",")
   -keep string              Comma-separated list of column names to keep
                             (order is preserved in output)
+  -i string                 Keep columns by 1-based position in the given order
+  -I string                 Drop columns by 1-based position, keeping input order
   -sort.asc string          Comma-separated columns to sort by (ascending)
   -sort.dsc string          Comma-separated columns to sort by (descending)
   -headers                  Include header row in output (default: false)
@@ -19,7 +21,11 @@ Examples:
   # Keep only two columns (in specified order)
   csvq -keep first_name,last_name users.csv
 
-  # Same, but output as nice table
+  # Keep the third and first columns, or drop the second and fourth
+  csvq -i 3,1 users.csv
+  csvq -I 2,4 users.csv
+
+  # Output as a table
   csvq -keep first_name,last_name -format table users.csv
 
   # Highest score first (numeric), then name
@@ -38,6 +44,7 @@ Examples:
   csvq -headers -keep id,name,amount transactions.csv
 
 Notes:
+  • Use only one of -keep, -i and -I. Indices must be unique and in range.
   • Column names in -keep are case-sensitive
   • Missing columns in -keep are silently ignored
   • Sort columns must be present in the output (kept columns, or all columns)
